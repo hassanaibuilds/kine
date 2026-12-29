@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync, type Dirent } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,21 +13,22 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 function snapshot(root: string): string[] {
   const out: string[] = [];
   const walk = (d: string): void => {
-    let names: string[] = [];
+    let entries: Dirent[] = [];
     try {
-      names = readdirSync(d).sort();
+      entries = readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
     } catch {
       return; // unreadable fixture folder: the entry itself is recorded by the parent
     }
-    for (const n of names) {
-      const p = join(d, n);
+    for (const e of entries) {
+      const p = join(d, e.name);
+      const hash = e.isFile() ? createHash('sha256').update(readFileSync(p)).digest('hex') : '';
       const st = lstatSync(p);
       const rel = p.slice(root.length);
       if (st.isSymbolicLink()) out.push(`L ${rel}`);
       else if (st.isDirectory()) {
         out.push(`D ${rel} ${(st.mode & 0o777).toString(8)}`);
         walk(p);
-      } else out.push(`F ${rel} ${createHash('sha256').update(readFileSync(p)).digest('hex')}`);
+      } else out.push(`F ${rel} ${hash}`);
     }
   };
   walk(root);

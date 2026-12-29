@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Stub `claude` for the warm-spike test. Synthetic numbers: never a measurement.
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 
 const argv = process.argv.slice(2);
 if (argv.includes('--version')) {
@@ -19,9 +19,13 @@ const session = val('--session-id') ?? val('--resume') ?? 'none';
 const log = process.env.STUB_LOG;
 let earlier = 0;
 if (log) {
-  if (existsSync(log)) {
-    earlier = readFileSync(log, 'utf8').split('\n').filter((l) => l && JSON.parse(l).session === session).length;
+  let previous = '';
+  try {
+    previous = readFileSync(log, 'utf8');
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e; // the first call has no log yet
   }
+  earlier = previous.split('\n').filter((l) => l && JSON.parse(l).session === session).length;
   appendFileSync(log, `${JSON.stringify({ session, argv })}\n`);
 }
 const resumed = argv.includes('--resume');

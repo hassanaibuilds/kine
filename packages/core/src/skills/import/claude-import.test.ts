@@ -75,9 +75,10 @@ function tree(root: string, rel = ''): Record<string, string> {
     const r = join(rel, e.name);
     const full = join(root, r);
     if (e.isSymbolicLink() || e.name === 'locked') continue;
+    const hash = e.isDirectory() ? '' : createHash('sha256').update(readFileSync(full)).digest('hex');
     const mode = (statSync(full).mode & 0o7777).toString(8);
     if (e.isDirectory()) Object.assign(out, { [r]: mode }, tree(root, r));
-    else out[r] = `${mode}:${createHash('sha256').update(readFileSync(full)).digest('hex')}`;
+    else out[r] = `${mode}:${hash}`;
   }
   return out;
 }
