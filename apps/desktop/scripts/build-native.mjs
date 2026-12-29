@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(root, 'package.json'));
-const ELECTRON_VERSION = '45.5.0';
+// The installed Electron, so a dependency bump can never leave the binding on the old ABI.
+const ELECTRON_VERSION = require('electron/package.json').version;
 
 const moduleDir = path.join(root, 'out', 'native');
 const target = path.join(moduleDir, 'node_modules', 'better-sqlite3');
