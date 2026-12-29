@@ -13,7 +13,7 @@ const HomeScreen = lazy(() => import('../../home/HomeScreen'));
 
 /** Installs the stub port as `window.kine` (before the first `getKine()`) and opens the seeded project. */
 function install(name: string): boolean {
-  const seed = LIVE_SEEDS[name];
+  const seed = Object.hasOwn(LIVE_SEEDS, name) ? LIVE_SEEDS[name] : undefined;
   if (seed === undefined) return false;
   // Zoom 1 like the reference artboards, at the reference's own pan (tests/visual/regions/<name>.view.txt, S2-T10e; 60,80 when
   // the screen has no view file); the real app still fits to content.
