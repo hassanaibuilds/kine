@@ -1,5 +1,6 @@
-// Read-only skill folder walker (spec 18 §6 "Scan"). Uses readdir + lstat only; a link is never opened or followed.
+// Read-only skill folder walker (spec 18 §6 "Scan"). Uses readdir + a read-only open; a link is never followed or read.
 import { createHash } from 'node:crypto';
+import { constants } from 'node:fs';
 import fsp from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
 import { parseSkillMd } from '../frontmatter.js';
@@ -7,6 +8,7 @@ import { validateSkillFields } from '../validate.js';
 import type { SkippedEntry } from './types.js';
 
 export const SKILL_MD_MAX_BYTES = 1024 * 1024;
+const NOFOLLOW = (constants.O_NOFOLLOW as number | undefined) ?? 0;
 
 export type SkipWhy = SkippedEntry['why'];
 export interface WalkSkip {
@@ -71,11 +73,15 @@ export interface SkillFile {
 /** Reads one `SKILL.md` once; keeps only name and description (no body leaves). */
 export async function readSkill(dir: string): Promise<{ ok: true; skill: SkillFile } | { ok: false; why: SkipWhy }> {
   const file = join(dir, 'SKILL.md');
+  let fh: import('node:fs/promises').FileHandle | undefined;
   try {
-    const st = await fsp.lstat(file);
-    if (st.isSymbolicLink()) return { ok: false, why: 'symlink' };
+    // Size, mtime and bytes come from one handle, so the file cannot be swapped between the check and the read.
+    fh = await fsp.open(file, constants.O_RDONLY | NOFOLLOW);
+    // Windows has no O_NOFOLLOW: refuse a link after the open, before anything is read.
+    if (NOFOLLOW === 0 && (await fsp.lstat(file)).isSymbolicLink()) return { ok: false, why: 'symlink' };
+    const st = await fh.stat();
     if (st.size > SKILL_MD_MAX_BYTES) return { ok: false, why: 'too_large' };
-    const bytes = await fsp.readFile(file);
+    const bytes = await fh.readFile();
     const parsed = parseSkillMd(bytes.toString('utf8'));
     if (!parsed.ok) return { ok: false, why: 'invalid' };
     const name = parsed.name ?? basename(dir);
@@ -86,7 +92,10 @@ export async function readSkill(dir: string): Promise<{ ok: true; skill: SkillFi
       skill: { name, description, sha256: createHash('sha256').update(bytes).digest('hex'), mtime: st.mtime.toISOString() },
     };
   } catch (e) {
+    if ((e as NodeJS.ErrnoException | undefined)?.code === 'ELOOP') return { ok: false, why: 'symlink' };
     return { ok: false, why: isDenied(e) ? 'denied' : 'invalid' };
+  } finally {
+    await fh?.close();
   }
 }
 

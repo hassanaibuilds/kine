@@ -25,12 +25,13 @@ function snapshot(dir: string): string[] {
   const walk = (d: string): void => {
     for (const e of readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const p = join(d, e.name);
+      const hash = e.isFile() ? sha(readFileSync(p)) : '';
       const st = lstatSync(p);
       const mode = (st.mode & 0o7777).toString(8);
       if (st.isDirectory()) {
         out.push(`d ${p} ${mode}`);
         if ((st.mode & 0o400) !== 0) walk(p);
-      } else out.push(`${st.isSymbolicLink() ? 'l' : 'f'} ${p} ${mode} ${st.isFile() ? sha(readFileSync(p)) : ''}`);
+      } else out.push(`${st.isSymbolicLink() ? 'l' : 'f'} ${p} ${mode} ${hash}`);
     }
   };
   walk(dir);
@@ -81,6 +82,13 @@ describe('claude skill source', () => {
       reads.push(String(p));
       return (orig as (...x: unknown[]) => unknown)(p, ...a);
     }) as never);
+    const origOpen = fsp.open.bind(fsp);
+    const opened: unknown[] = [];
+    vi.spyOn(fsp, 'open').mockImplementation(((p: string, flags: unknown, ...a: unknown[]) => {
+      reads.push(String(p));
+      opened.push(flags);
+      return (origOpen as (...x: unknown[]) => unknown)(p, flags, ...a);
+    }) as never);
     const origDir = fsp.readdir.bind(fsp);
     const dirs: string[] = [];
     vi.spyOn(fsp, 'readdir').mockImplementation(((p: string, ...a: unknown[]) => {
@@ -91,9 +99,12 @@ describe('claude skill source', () => {
     vi.restoreAllMocks();
     expect(writes).toEqual([]);
     expect(reads.length).toBeGreaterThan(0);
+    expect(opened.length).toBeGreaterThan(0);
+    const writeBits = fs.constants.O_WRONLY | fs.constants.O_RDWR | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_APPEND;
+    for (const f of opened) expect((f as number) & writeBits).toBe(0);
     for (const p of reads) {
       expect(p.includes(`${layout.outside}`)).toBe(false);
-      expect(/(\/SKILL\.md|\/settings\.json|\/plugins\/installed_plugins\.json)$/.test(p)).toBe(true);
+      expect(/(\/SKILL\.md|\/settings\.json|\/plugins\/installed_plugins\.json)$/.test(p.replaceAll('\\', '/'))).toBe(true);
     }
     for (const p of dirs) expect(p.includes(layout.outside)).toBe(false);
     expect(snapshot(layout.dir)).toEqual(before);
