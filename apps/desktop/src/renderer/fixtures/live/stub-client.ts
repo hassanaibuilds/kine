@@ -105,7 +105,9 @@ export interface Placed {
 export type LayoutHook = (type: 'canvas.arrange' | 'node.place', payload: unknown, current: Placed[]) => Promise<Placed[]>;
 const layoutHook = (): LayoutHook | undefined => (globalThis as { __kineFixtureLayout?: LayoutHook }).__kineFixtureLayout;
 
-export function createStubPort(seed: LiveSeed): StubPort {
+export function createStubPort(source: LiveSeed): StubPort {
+  // Commands replace fields on this copy, never on the shared seed (or on a prototype).
+  const seed: LiveSeed = { ...source };
   const listeners = new Set<(m: unknown) => void>();
   const commands: RecordedCommand[] = [];
   const reply = (m: unknown): void => {
