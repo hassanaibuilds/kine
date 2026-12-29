@@ -8,4 +8,6 @@ description = "Fake credentials used by tests and e2e specs"
 regexes = [
   '''test-valid-abcd1234''',
   '''placeholder-key-123''',
+  '''fs-secret-key-0123''',
+  '''sup3r-secret-key-1234567890''',
 ]

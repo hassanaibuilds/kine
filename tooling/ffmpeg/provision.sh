@@ -31,6 +31,15 @@ EXE=; [ "${PLATFORM%%-*}" = win32 ] && EXE=.exe
 sha256_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'; else shasum -a 256 "$1" | awk '{print $1}'; fi; }
 skip() { echo "provision: SKIPPED $PLATFORM: $*" >&2; exit 0; }
 
+# unzip is not on every Windows runner image; Windows' own tar.exe (bsdtar) reads zip files.
+extract_zip() {
+  local wintar="${SYSTEMROOT:-}/System32/tar.exe"
+  mkdir -p "$2"
+  if command -v unzip >/dev/null 2>&1; then unzip -q "$1" -d "$2"
+  elif [ -n "${SYSTEMROOT:-}" ] && [ -f "$wintar" ]; then "$wintar" -xf "$(cygpath -w "$1")" -C "$(cygpath -w "$2")"
+  else echo "provision: unzip not found" >&2; exit 1; fi
+}
+
 # Copies the runtime parts of a bundle dir (never include/, share/, pkgconfig).
 lay_out() {
   local from="$1"
@@ -58,11 +67,10 @@ elif [ "${PLATFORM%%-*}" = darwin ]; then
   KINE_FFMPEG_PREFIX="$BUILD_PREFIX" bash "$HERE/build-mac.sh" "$ARCH"
   lay_out "$BUILD_PREFIX"
 else
-  command -v unzip >/dev/null 2>&1 || { echo "provision: unzip not found" >&2; exit 1; }
   WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
   curl -fsSL -o "$WORK/ffmpeg.zip" "$BTBN_URL"
   [ "$(sha256_of "$WORK/ffmpeg.zip")" = "$BTBN_SHA256" ] || { echo "provision: SHA-256 mismatch for $BTBN_ASSET" >&2; exit 1; }
-  unzip -q "$WORK/ffmpeg.zip" -d "$WORK/x"
+  extract_zip "$WORK/ffmpeg.zip" "$WORK/x"
   FOUND="$(find "$WORK/x" -path '*/bin/ffmpeg.exe' | head -1)"
   [ -n "$FOUND" ] || { echo "provision: no bin/ffmpeg.exe inside $BTBN_ASSET" >&2; exit 1; }
   ROOT="$(dirname "$(dirname "$FOUND")")"
