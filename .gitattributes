@@ -6,6 +6,8 @@ packages/schema/src/*/index.ts merge=union
 docs/film-workflow/OPEN.md merge=union
 docs/film-workflow/DECISIONS.md merge=union
 docs/film-workflow/DOC-SYNC.md merge=union
+# Compared byte for byte by a golden test: keep LF on Windows checkouts.
+packages/core/src/llm/context/__fixtures__/preamble-golden.txt text eol=lf
 # append-only plan files: concurrent rows add rows at the end, keep both sides on rebase
 docs/ui-kit/OPEN.md merge=union
 docs/ui-kit/DECISIONS.md merge=union

@@ -18,6 +18,8 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$OUT" ] || { echo "usage: $0 <out-dir> [--dry-run] [--record <fixtures-dir>]" >&2; exit 2; }
 OUT="$(node -e 'console.log(require("path").resolve(process.argv[1]))' "$OUT")"
+# Git Bash: node prints D:\..., pwd prints /d/...; compare in one form.
+if command -v cygpath >/dev/null 2>&1; then OUT="$(cygpath -u "$OUT")"; fi
 case "$OUT/" in "$REPO"/*) echo "refusing: out-dir $OUT is inside the repo" >&2; exit 1 ;; esac
 
 DISALLOWED='Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task,mcp__*' # = DISALLOWED_TOOLS in claude-cli/args.ts

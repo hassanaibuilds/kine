@@ -57,7 +57,7 @@ describe('film-brain-warm.sh --dry-run', () => {
     const resumed = lines.filter((l) => l.includes('--resume'));
     expect(resumed).toHaveLength(8);
     expect(lines.filter((l) => l.includes('--model sonnet'))).toHaveLength(1);
-  });
+  }, 30_000); // the script starts about 45 short node processes
 
   it('refuses an out-dir inside the repo', () => {
     const r = run([join(repoRoot, 'tmp-warm-out'), '--dry-run']);
